@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>极速赛车 - 街机挑战</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #222;
+            font-family: 'Press Start 2P', cursive, sans-serif;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            background: #333;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: white;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0,0,0,0.4);
+            transition: opacity 0.3s;
+        }
+
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 16px;
+            color: #fbbf24;
+            text-align: left;
+            z-index: 10;
+        }
+
+        .btn {
+            background: #ef4444;
+            border: 4px solid #b91c1c;
+            color: white;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: inherit;
+            cursor: pointer;
+            pointer-events: auto;
+            margin-top: 20px;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+            background: #dc2626;
+        }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            font-size: 12px;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud" class="hud hidden">
+        <div>得分: <span id="scoreVal">0</span></div>
+        <div>最高: <span id="highScoreHud">0</span></div>
+        <div>速度: <span id="speedVal">0</span> km/h</div>
+    </div>
+
+    <div id="startScreen" class="ui-layer">
+        <h1 class="text-4xl md:text-6xl text-yellow-400 mb-4 tracking-widest">极速狂飙</h1>
+        <p class="text-xl text-yellow-600 mb-4">最高得分: <span id="startHighScore">0</span></p>
+        <p class="text-sm md:text-base text-gray-300 mb-8">无死角挑战！没有安全区！</p>
+        <button class="btn" onclick="startGame()">开始引擎</button>
+        <div class="controls-hint">
+            电脑: ← → 方向键 | 手机: 左右滑动
+        </div>
+    </div>
+
+    <div id="gameOverScreen" class="ui-layer hidden">
+        <h1 class="text-4xl text-red-500 mb-2">车祸现场!</h1>
+        <p class="text-xl mb-2">最终得分: <span id="finalScore" class="text-yellow-300">0</span></p>
+        <p class="text-lg mb-6 text-gray-400">历史最高: <span id="endHighScore">0</span></p>
+        <button class="btn" onclick="resetGame()">再次挑战</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameState = 'menu'; 
+        let animationId = null;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('racing_high_score')) || 0;
+        let gameSpeed = 5;
+        const baseSpeed = 5;
+        let difficultyMultiplier = 1;
+        let lastTime = 0;
+
+        let roadX, roadW, laneW;
+        
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            roadW = Math.min(600, canvas.width * 0.95);
+            roadX = (canvas.width - roadW) / 2;
+            laneW = roadW / 4;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const player = {
+            w: 50,
+            h: 90,
+            x: 0,
+            y: 0,
+            color: '#ef4444'
+        };
+
+        let enemies = [];
+        let lineOffset = 0;
+        let particles = [];
+
+        const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
+
+        document.addEventListener('keydown', (e) => {
+            if(keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        });
+        document.addEventListener('keyup', (e) => {
+            if(keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        let touchX = null;
+        document.addEventListener('touchstart', (e) => {
+            if(gameState === 'playing') touchX = e.touches[0].clientX;
+        }, {passive: false});
+
+        document.addEventListener('touchmove', (e) => {
+            if(gameState === 'playing') {
+                e.preventDefault();
+                const currentTouchX = e.touches[0].clientX;
+                const diff = currentTouchX - touchX;
+                player.x += diff * 1.5;
+                
+                // 允许玩家稍微贴近边缘，但不能出界
+                if(player.x < roadX + 5) player.x = roadX + 5;
+                if(player.x > roadX + roadW - player.w - 5) player.x = roadX + roadW - player.w - 5;
+                
+                touchX = currentTouchX;
+            }
+        }, {passive: false});
+
+        function initGame() {
+            player.x = canvas.width / 2 - player.w / 2;
+            player.y = canvas.height - player.h - 50;
+            enemies = [];
+            particles = [];
+            score = 0;
+            
+            gameSpeed = baseSpeed;
+            difficultyMultiplier = 1;
+            
+            updateHUD();
+        }
+
+        function spawnEnemy() {
+            // 1. 先确定车型和大小
+            const type = Math.random();
+            let color = '#3b82f6';
+            let speedFactor = 0.8;
+            let width = 50;
+            let height = 90;
+
+            if (type > 0.7) {
+                color = '#22c55e';
+                speedFactor = 0.6;
+                width = 60;
+                height = 110;
+            } else if (type > 0.9) {
+                color = '#eab308';
+                speedFactor = 1.1;
+            }
+
+            // 2. 随机位置生成逻辑 (不再使用固定车道)
+            // 允许车辆生成在路面的任何 X 位置，只要它在路面内
+            const maxSpawnX = roadX + roadW - width - 5; // 右边界 (留5px缝隙)
+            const minSpawnX = roadX + 5;                 // 左边界 (留5px缝隙)
+            const randomX = Math.random() * (maxSpawnX - minSpawnX) + minSpawnX;
+            const spawnY = -150;
+
+            // 3. 碰撞重叠检测
+            // 检查新生成的坐标是否会与现有的车重叠
+            const tooClose = enemies.some(e => {
+                // 垂直距离检查：如果垂直距离拉得不够开，就认为有危险
+                const dy = Math.abs(e.y - spawnY);
+                if (dy > 180) return false; // 垂直距离够远，不需要检查水平重叠
+
+                // 水平重叠检查
+                // 既然垂直距离很近，那水平距离必须拉开，否则就撞了
+                const dx = Math.abs(e.x - randomX);
+                const combinedHalfWidths = (e.w / 2) + (width / 2);
+                
+                // 要求两车之间至少留出 15px 的空隙，否则无法通过
+                return dx < combinedHalfWidths + 15; 
+            });
+            
+            if (!tooClose) {
+                enemies.push({
+                    x: randomX,
+                    y: spawnY,
+                    w: width,
+                    h: height,
+                    color: color,
+                    // 随机速度：在基础速度上增加更多随机性
+                    speed: (Math.random() * 3 + 2.5) * speedFactor 
+                });
+            }
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    life: 1.0,
+                    color: color
+                });
+            }
+        }
+
+        function update(dt) {
+            if (gameState !== 'playing') return;
+
+            difficultyMultiplier = 1 + (score / 2000);
+            const currentSpeed = gameSpeed * difficultyMultiplier;
+
+            const moveSpeed = 8;
+            if (keys.ArrowLeft || keys.a) player.x -= moveSpeed;
+            if (keys.ArrowRight || keys.d) player.x += moveSpeed;
+
+            // 玩家边界限制：更贴近边缘
+            if (player.x < roadX + 5) player.x = roadX + 5;
+            if (player.x > roadX + roadW - player.w - 5) player.x = roadX + roadW - player.w - 5;
+
+            lineOffset += currentSpeed;
+            if (lineOffset > 80) lineOffset = 0;
+
+            // 生成频率：稍微提高一点尝试频率，因为随机位置更容易失败
+            if (Math.random() < 0.03 * difficultyMultiplier) spawnEnemy();
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.y += e.speed + currentSpeed;
+
+                const padding = 6;
+                if (
+                    player.x + padding < e.x + e.w - padding &&
+                    player.x + player.w - padding > e.x + padding &&
+                    player.y + padding < e.y + e.h - padding &&
+                    player.y + player.h - padding > e.y + padding
+                ) {
+                    gameOver();
+                    createExplosion(player.x + player.w/2, player.y + player.h/2, '#ff0000');
+                    return;
+                }
+
+                if (e.y > canvas.height) {
+                    enemies.splice(i, 1);
+                    score += 10;
+                    updateHUD();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.05;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            score += 0.1;
+        }
+
+        function roundRect(ctx, x, y, width, height, radius, fill) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+        }
+
+        function drawCar(x, y, w, h, color) {
+            ctx.fillStyle = 'rgba(0,0,0,0.5)';
+            ctx.fillRect(x + 5, y + 5, w, h);
+
+            ctx.fillStyle = '#111';
+            const wheelH = 16;
+            const wheelW = 8;
+            ctx.fillRect(x - 2, y + 12, wheelW, wheelH);
+            ctx.fillRect(x + w - 6, y + 12, wheelW, wheelH);
+            ctx.fillRect(x - 2, y + h - 28, wheelW, wheelH);
+            ctx.fillRect(x + w - 6, y + h - 28, wheelW, wheelH);
+
+            ctx.fillStyle = color;
+            roundRect(ctx, x, y, w, h, 6, true);
+
+            ctx.fillStyle = '#111';
+            roundRect(ctx, x + 6, y + 20, w - 12, h - 45, 4, true);
+            
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(x + 8, y + h - 35, w - 16, 6);
+
+            ctx.fillStyle = '#fff7ed';
+            ctx.fillRect(x + 4, y + 2, 8, 6);
+            ctx.fillRect(x + w - 12, y + 2, 8, 6);
+
+            ctx.fillStyle = '#b91c1c';
+            ctx.fillRect(x + 4, y + h - 6, 8, 4);
+            ctx.fillRect(x + w - 12, y + h - 6, 8, 4);
+        }
+
+        function draw() {
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#374151';
+            ctx.fillRect(roadX, 0, roadW, canvas.height);
+            
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(roadX - 10, 0, 10, canvas.height);
+            ctx.fillRect(roadX + roadW, 0, 10, canvas.height);
+            
+            const curbSize = 40;
+            for (let i = -curbSize; i < canvas.height; i += curbSize) {
+                const color = (Math.floor((i + lineOffset) / curbSize) % 2 === 0) ? '#ef4444' : '#fff';
+                ctx.fillStyle = color;
+                ctx.fillRect(roadX - 15, i + (lineOffset % curbSize), 15, curbSize);
+                ctx.fillRect(roadX + roadW, i + (lineOffset % curbSize), 15, curbSize);
+            }
+
+            // 绘制车道线 (即使没有固定车道，视觉上的虚线还是保留比较好看)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; // 稍微调淡一点，表明不限制车道
+            for (let i = 1; i < 4; i++) {
+                let x = roadX + (laneW * i);
+                for (let j = -80; j < canvas.height; j += 80) {
+                    ctx.fillRect(x - 2, j + (lineOffset % 80), 4, 40);
+                }
+            }
+
+            enemies.forEach(e => drawCar(e.x, e.y, e.w, e.h, e.color));
+
+            if (gameState !== 'gameover' || particles.length > 0) {
+                if (!(gameState === 'gameover' && particles.length > 0)) {
+                    drawCar(player.x, player.y, player.w, player.h, player.color);
+                }
+            }
+
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, Math.random() * 6 + 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            });
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = timestamp - lastTime;
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            if (gameState === 'playing' || particles.length > 0) {
+                animationId = requestAnimationFrame(gameLoop);
+            } else {
+                animationId = null; 
+            }
+        }
+
+        function startGame() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            
+            gameState = 'playing';
+            initGame();
+            
+            lastTime = 0;
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            const currentScore = Math.floor(score);
+            if (currentScore > highScore) {
+                highScore = currentScore;
+                localStorage.setItem('racing_high_score', highScore);
+            }
+
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('finalScore').innerText = currentScore;
+            document.getElementById('endHighScore').innerText = highScore;
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        function updateHUD() {
+            if(gameState !== 'playing') return;
+            document.getElementById('scoreVal').innerText = Math.floor(score);
+            document.getElementById('highScoreHud').innerText = highScore;
+            let displaySpeed = Math.floor((gameSpeed * difficultyMultiplier) * 20);
+            document.getElementById('speedVal').innerText = displaySpeed;
+        }
+        
+        document.getElementById('startHighScore').innerText = highScore;
+        resize();
+        draw();
+
+    </script>
+</body>
+</html>
