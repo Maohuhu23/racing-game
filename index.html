@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>极速赛车 - 街机挑战</title>
+    <title>极速香蕉 - 终极挑战</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
@@ -11,17 +11,20 @@
         body {
             margin: 0;
             overflow: hidden;
-            background-color: #222;
+            background-color: #0f172a;
             font-family: 'Press Start 2P', cursive, sans-serif;
             touch-action: none;
+            user-select: none;
         }
 
         #gameCanvas {
             display: block;
             margin: 0 auto;
             background: #333;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
         }
 
+        /* UI 层通用样式 */
         .ui-layer {
             position: absolute;
             top: 0;
@@ -33,55 +36,211 @@
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            text-align: center;
-            color: white;
-            text-shadow: 2px 2px 0 #000;
-            background: rgba(0,0,0,0.4);
+            z-index: 20;
+            background: rgba(0,0,0,0.4); 
+            backdrop-filter: blur(3px);
             transition: opacity 0.3s;
         }
 
+        /* 开场 CG 层 (最高层级) */
+        .intro-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+        }
+        
+        #introCanvas {
+            max-width: 90vw;
+            max-height: 50vh;
+            object-fit: contain;
+            margin-bottom: 1.5rem;
+            filter: drop-shadow(0 10px 20px rgba(0,0,0,0.5));
+        }
+
+        /* 菜单卡片 */
+        .menu-card {
+            background: rgba(30, 41, 59, 0.95);
+            border: 4px solid #f59e0b;
+            border-radius: 1rem;
+            padding: 2rem;
+            text-align: center;
+            color: white;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 0 4px rgba(245, 158, 11, 0.2);
+            max-width: 90%;
+            width: 480px;
+            pointer-events: auto;
+            position: relative;
+        }
+
+        /* HUD */
         .hud {
             position: absolute;
-            top: 10px;
-            left: 10px;
-            font-size: 16px;
+            top: 15px;
+            left: 15px;
+            font-size: 12px;
             color: #fbbf24;
             text-align: left;
             z-index: 10;
+            text-shadow: 2px 2px 0 #000;
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #78350f;
+            line-height: 1.6;
+        }
+        
+        .scene-hud {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 12px;
+            color: #fff;
+            text-align: right;
+            z-index: 10;
+            text-shadow: 1px 1px 0 #000;
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #374151;
         }
 
+        /* 按钮样式 */
         .btn {
             background: #ef4444;
             border: 4px solid #b91c1c;
             color: white;
-            padding: 15px 30px;
-            font-size: 20px;
+            padding: 16px 10px;
+            font-size: 16px;
             font-family: inherit;
             cursor: pointer;
+            margin-top: 16px;
+            transition: all 0.1s;
+            box-shadow: 0 6px 0 #7f1d1d;
+            display: block;
+            width: 100%;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.5);
+        }
+        .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7f1d1d; }
+        .btn:hover { filter: brightness(1.1); }
+
+        .btn-green { background: #22c55e; border-color: #15803d; box-shadow: 0 6px 0 #14532d; }
+        .btn-green:active { box-shadow: 0 2px 0 #14532d; }
+        
+        .btn-blue { background: #3b82f6; border-color: #1d4ed8; box-shadow: 0 6px 0 #1e3a8a; }
+        .btn-blue:active { box-shadow: 0 2px 0 #1e3a8a; }
+
+        .mute-btn {
+            position: absolute;
+            top: 80px;
+            right: 15px;
+            width: 44px;
+            height: 44px;
+            line-height: 42px;
+            text-align: center;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 30;
             pointer-events: auto;
-            margin-top: 20px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            color: white;
             transition: transform 0.1s;
         }
+        .mute-btn:active { transform: scale(0.9); }
 
-        .btn:active {
-            transform: scale(0.95);
-            background: #dc2626;
-        }
-
-        .hidden {
-            display: none !important;
-            opacity: 0;
-            pointer-events: none;
-        }
+        .hidden { display: none !important; opacity: 0; pointer-events: none; }
 
         .controls-hint {
-            position: absolute;
-            bottom: 20px;
-            width: 100%;
-            text-align: center;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 2px dashed #4b5563;
+            font-size: 10px;
+            line-height: 1.8;
+            color: #9ca3af;
+            text-align: left;
+        }
+        
+        .key-badge {
+            display: inline-block;
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: 3px 6px;
+            border-radius: 4px;
+            border: 1px solid #4b5563;
+            border-bottom: 3px solid #374151;
+            font-size: 10px;
+            margin: 0 2px;
+            font-weight: bold;
+        }
+        
+        .player-status { font-size: 12px; margin-top: 5px; font-weight: bold; }
+        .p1-status { color: #facc15; text-shadow: 1px 1px 0 #000; }
+        .p2-status { color: #a3e635; text-shadow: 1px 1px 0 #000; }
+        .dead { text-decoration: line-through; opacity: 0.6; color: #ef4444; }
+        
+        .game-title {
+            font-size: 3rem;
+            line-height: 1.2;
+            color: #facc15;
+            text-shadow: 6px 6px 0 #78350f;
+            margin-bottom: 0.5rem;
+            transform: skew(-6deg) rotate(-3deg);
+            display: inline-block;
+        }
+
+        /* 制作人信息 */
+        .author-box {
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #fbbf24;
+            padding: 15px 30px;
+            border-radius: 50px;
+            margin-top: 30px;
+            display: inline-block;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
+        }
+        .author-text { color: #e2e8f0; font-size: 14px; line-height: 1.6; }
+        .author-highlight { color: #facc15; font-weight: bold; font-size: 16px; text-decoration: underline; text-decoration-color: #b45309; }
+
+        /* 颜色选择器样式 */
+        .color-swatch-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .color-swatch {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .color-swatch:hover { transform: scale(1.1); }
+        .color-swatch.selected {
+            border-color: white;
+            transform: scale(1.2);
+            box-shadow: 0 0 15px rgba(255,255,255,0.5);
+        }
+        .player-select-label {
             font-size: 12px;
-            opacity: 0.7;
-            pointer-events: none;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
     </style>
 </head>
@@ -89,44 +248,216 @@
 
     <canvas id="gameCanvas"></canvas>
 
-    <div id="hud" class="hud hidden">
-        <div>得分: <span id="scoreVal">0</span></div>
-        <div>最高: <span id="highScoreHud">0</span></div>
-        <div>速度: <span id="speedVal">0</span> km/h</div>
-    </div>
-
-    <div id="startScreen" class="ui-layer">
-        <h1 class="text-4xl md:text-6xl text-yellow-400 mb-4 tracking-widest">极速狂飙</h1>
-        <p class="text-xl text-yellow-600 mb-4">最高得分: <span id="startHighScore">0</span></p>
-        <p class="text-sm md:text-base text-gray-300 mb-8">无死角挑战！没有安全区！</p>
-        <button class="btn" onclick="startGame()">开始引擎</button>
-        <div class="controls-hint">
-            电脑: ← → 方向键 | 手机: 左右滑动
+    <!-- 开场 CG 画面 -->
+    <div id="introScreen" class="intro-layer" onclick="closeIntro()">
+        <h2 class="text-white text-opacity-50 text-xs mb-4 animate-bounce">👇 点击任意处开始游戏 👇</h2>
+        <canvas id="introCanvas" width="400" height="300"></canvas>
+        <div class="author-box">
+            <div class="author-text">
+                <p>🎨 制作: <span class="author-highlight">yuexia</span></p>
+                <p>📱 联系: <span class="author-highlight select-all">yuexiahly1210</span></p>
+            </div>
         </div>
     </div>
 
+    <!-- HUD -->
+    <div id="hud" class="hud hidden">
+        <div>🏆 <span id="scoreVal">0</span></div>
+        <div class="text-xs text-gray-400 mb-1">TOP: <span id="highScoreHud">0</span></div>
+        <div class="mb-2">🚀 <span id="speedVal">0</span> km/h</div>
+        <div id="p1Shield" class="player-status p1-status hidden">P1: 🛡️ x 0</div>
+        <div id="p2Shield" class="player-status p2-status hidden">P2: 🛡️ x 0</div>
+        <div id="shieldStatus" class="mt-2 text-yellow-300 hidden font-bold animate-pulse">🛡️ 护盾激活</div>
+    </div>
+    
+    <div id="sceneHud" class="scene-hud hidden">
+        <div id="sceneName">🌲 热带雨林</div>
+    </div>
+
+    <div id="muteBtn" class="mute-btn hidden" onclick="toggleMute()">🔊</div>
+
+    <!-- 暂停屏幕 -->
+    <div id="pauseScreen" class="ui-layer hidden">
+        <div class="menu-card">
+            <h2 class="text-3xl text-white mb-6 tracking-widest">⏸️ 暂停</h2>
+            <div class="space-y-3">
+                <button class="btn btn-blue" onclick="togglePause()">▶ 继续游戏</button>
+                <button class="btn" onclick="resetGame()">🔄 重新开始</button>
+                <button class="btn" style="background-color: #4b5563; border-color: #374151; box-shadow: 0 6px 0 #1f2937;" onclick="goToMenu()">🏠 回到主页</button>
+            </div>
+            <p class="text-xs text-gray-400 mt-4">按 <span class="key-badge">Space</span> 继续 | <span class="key-badge">Enter</span> 重开 | <span class="key-badge">Esc</span> 主页</p>
+        </div>
+    </div>
+
+    <!-- 颜色选择屏幕 -->
+    <div id="colorScreen" class="ui-layer hidden">
+        <div class="menu-card">
+            <h2 class="text-2xl text-yellow-400 mb-6">🎨 定制你的香蕉</h2>
+            
+            <!-- P1 选择 -->
+            <div id="p1Select">
+                <p class="player-select-label text-yellow-300">玩家 1 (WASD)</p>
+                <div class="color-swatch-container" id="p1Swatches"></div>
+            </div>
+
+            <!-- P2 选择 -->
+            <div id="p2Select" class="hidden mt-6">
+                <p class="player-select-label text-green-400">玩家 2 (方向键)</p>
+                <div class="color-swatch-container" id="p2Swatches"></div>
+            </div>
+
+            <button class="btn btn-green" onclick="startGameWithColors()">🏁 开始比赛!</button>
+            
+            <div class="mt-4 pt-4 border-t border-gray-700 text-[10px] text-gray-400 flex flex-col gap-1">
+                <div><span class="key-badge">A</span><span class="key-badge">D</span> 选择P1颜色 | <span class="key-badge">←</span><span class="key-badge">→</span> 选择P2颜色</div>
+                <div>按 <span class="key-badge">Enter</span> 开始 | <span class="key-badge">Esc</span> 返回</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 开始屏幕 -->
+    <div id="startScreen" class="ui-layer hidden">
+        <div class="menu-card">
+            <h1 class="game-title">极速香蕉</h1>
+            <p class="text-sm text-yellow-500 mb-6 font-bold bg-black/30 inline-block px-4 py-1 rounded-full border border-yellow-900/50">👑 最高分: <span id="startHighScore">0</span></p>
+            
+            <div class="space-y-3">
+                <button class="btn" onclick="prepareGame('single')">
+                    👤 单人挑战
+                </button>
+                
+                <div class="relative pt-2">
+                    <button class="btn btn-green" onclick="prepareGame('multi')">
+                        👥 双人同屏
+                    </button>
+                    <div class="bg-yellow-900/90 text-yellow-100 text-[10px] py-1 px-3 rounded-b-lg mt-0 mx-4 border border-yellow-700 shadow-lg">
+                        ⚠️ 仅电脑端可用 (需键盘)
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-hint">
+                <div class="mb-2 flex items-center">
+                    <span class="text-white w-12">单人:</span> 
+                    <div><span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span> 或 <span class="key-badge">↑</span><span class="key-badge">↓</span><span class="key-badge">←</span><span class="key-badge">→</span></div>
+                </div>
+                <div class="mb-2 flex items-center">
+                    <span class="text-white w-12">双人:</span>
+                    <div class="flex flex-col">
+                        <span class="text-yellow-400 text-[10px]">P1: <span class="key-badge">W</span><span class="key-badge">A</span><span class="key-badge">S</span><span class="key-badge">D</span></span>
+                        <span class="text-green-400 text-[10px] mt-1">P2: <span class="key-badge">↑</span><span class="key-badge">↓</span><span class="key-badge">←</span><span class="key-badge">→</span></span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-2 border-t border-gray-600 text-center">
+                    <span class="key-badge">Space</span> 暂停 | <span class="key-badge">Enter</span> 确认
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏结束屏幕 -->
     <div id="gameOverScreen" class="ui-layer hidden">
-        <h1 class="text-4xl text-red-500 mb-2">车祸现场!</h1>
-        <p class="text-xl mb-2">最终得分: <span id="finalScore" class="text-yellow-300">0</span></p>
-        <p class="text-lg mb-6 text-gray-400">历史最高: <span id="endHighScore">0</span></p>
-        <button class="btn" onclick="resetGame()">再次挑战</button>
+        <div class="menu-card">
+            <h1 class="text-4xl text-red-500 mb-4 tracking-tighter font-bold" style="text-shadow: 3px 3px 0 #500; transform: rotate(-2deg);">💥 完蛋了!</h1>
+            <div class="bg-gray-800/80 rounded-xl p-6 my-4 border-2 border-gray-600">
+                <p class="text-sm text-gray-400 mb-1">本局得分</p>
+                <p class="text-4xl text-yellow-400 font-bold tracking-widest drop-shadow-md"><span id="finalScore">0</span></p>
+            </div>
+            <div class="text-xs text-gray-500 mb-4">历史最高: <span id="endHighScore">0</span></p></div>
+            <div class="flex gap-2">
+                <button class="btn w-1/2" onclick="resetGame()">🔄 重来</button>
+                <button class="btn btn-blue w-1/2" onclick="goToMenu()">🏠 主页</button>
+            </div>
+            <p class="mt-4 text-[10px] text-gray-500">
+                <span class="key-badge">Enter</span> 重开 | <span class="key-badge">Esc</span> 主页
+            </p>
+        </div>
     </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         
-        let gameState = 'menu'; 
+        // --- 音乐管理器 ---
+        const MusicManager = {
+            ctx: null, osc: null, gain: null, isPlaying: false, isMuted: false, interval: null, tempo: 150, noteIndex: 0, currentScale: [],
+            init: function() { window.AudioContext = window.AudioContext || window.webkitAudioContext; this.ctx = new AudioContext(); },
+            toggleMute: function() {
+                this.isMuted = !this.isMuted;
+                const btn = document.getElementById('muteBtn');
+                btn.innerText = this.isMuted ? '🔇' : '🔊';
+                if (this.isMuted) this.stop(); else if (gameState === 'playing') this.playTheme(currentScene.musicTheme);
+            },
+            playTone: function(freq, type = 'square', duration = 0.1) {
+                if (this.isMuted || !this.ctx) return;
+                const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + duration);
+            },
+            playTheme: function(themeName) {
+                if (this.isMuted) return; this.stop(); if (!this.ctx) this.init(); if (this.ctx.state === 'suspended') this.ctx.resume();
+                let scale = []; let tempo = 150;
+                const C4=261.6, D4=293.7, E4=329.6, F4=349.2, G4=392.0, A4=440.0, B4=493.9, C5=523.3;
+                switch(themeName) {
+                    case 'jungle': scale = [C4, E4, G4, A4, G4, E4, C4, G4]; tempo = 180; break;
+                    case 'beach': scale = [F4, A4, C5, A4, F4, D4, C4, F4]; tempo = 250; break;
+                    case 'ice': scale = [A4, B4, C5, B4, E4, B4, C5, E4]; tempo = 140; break;
+                    case 'volcano': scale = [110, 116.5, 110, 123.5, 110, 130.8, 110, 146.8]; tempo = 100; break;
+                }
+                this.currentScale = scale; this.noteIndex = 0;
+                this.interval = setInterval(() => {
+                    const freq = this.currentScale[this.noteIndex % this.currentScale.length];
+                    const finalFreq = freq * (0.99 + Math.random() * 0.02);
+                    this.playTone(finalFreq, themeName === 'volcano' ? 'sawtooth' : 'square', 0.15);
+                    if (this.noteIndex % 2 === 0) this.playTone(finalFreq / 2, 'triangle', 0.1);
+                    this.noteIndex++;
+                }, tempo);
+            },
+            stop: function() { if (this.interval) clearInterval(this.interval); this.interval = null; }
+        };
+
+        // --- 场景定义 ---
+        const scenes = [
+            { name: '🌲 热带雨林', musicTheme: 'jungle', bgColor: '#064e3b', roadColor: '#374151', lineColor: 'rgba(255, 255, 255, 0.5)', curbColorA: '#ef4444', curbColorB: '#ffffff', drawDecoration: (ctx, y, side) => { ctx.fillStyle = '#3f2c22'; const x = side === 'left' ? 20 : canvas.width - 40; ctx.fillRect(x, y, 20, 60); ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(x + 10, y, 30, 0, Math.PI*2); ctx.fill(); } },
+            // 海滩：路面淡黄色
+            { name: '🏖️ 阳光海滩', musicTheme: 'beach', bgColor: '#38bdf8', roadColor: '#fef08a', lineColor: 'rgba(255, 255, 255, 0.6)', curbColorA: '#0ea5e9', curbColorB: '#f0f9ff', drawDecoration: (ctx, y, side) => { if (y % 200 < 50) { const x = side === 'left' ? 30 : canvas.width - 30; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y + 60); ctx.quadraticCurveTo(x + (side==='left'?20:-20), y + 30, x, y); ctx.stroke(); ctx.strokeStyle = '#15803d'; ctx.lineWidth = 4; for(let i=0; i<5; i++) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(i)*30, y + Math.sin(i)*30); ctx.stroke(); } } } },
+            { name: '🏔️ 冰雪高山', musicTheme: 'ice', bgColor: '#e2e8f0', roadColor: '#1e293b', lineColor: 'rgba(56, 189, 248, 0.5)', curbColorA: '#0f172a', curbColorB: '#bae6fd', drawDecoration: (ctx, y, side) => { ctx.fillStyle = '#f8fafc'; const x = side === 'left' ? 0 : canvas.width - 60; ctx.beginPath(); ctx.moveTo(x, y + 80); ctx.lineTo(x + 30, y); ctx.lineTo(x + 60, y + 80); ctx.fill(); ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(x + 30, y); ctx.lineTo(x + 30, y + 80); ctx.lineTo(x + 60, y + 80); ctx.fill(); } },
+            { name: '🌋 烈焰火山', musicTheme: 'volcano', bgColor: '#450a0a', roadColor: '#1a1a1a', lineColor: 'rgba(239, 68, 68, 0.5)', curbColorA: '#7f1d1d', curbColorB: '#f59e0b', drawDecoration: (ctx, y, side) => { const x = side === 'left' ? 20 : canvas.width - 40; ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.moveTo(x, y + 60); ctx.lineTo(x + 20, y + 20); ctx.lineTo(x + 40, y + 60); ctx.fill(); ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(x + 20, y + 20, Math.random() * 8 + 5, 0, Math.PI*2); ctx.fill(); } }
+        ];
+        
+        let currentScene = scenes[0];
+        let gameState = 'intro'; 
+        let currentMode = 'single'; 
         let animationId = null;
+        let isPaused = false;
         let score = 0;
-        let highScore = parseInt(localStorage.getItem('racing_high_score')) || 0;
+        let highScore = parseInt(localStorage.getItem('racing_banana_high_score')) || 0; 
         let gameSpeed = 5;
         const baseSpeed = 5;
         let difficultyMultiplier = 1;
         let lastTime = 0;
+        let playTime = 0;
+
+        // 颜色定义
+        const BANANA_COLORS = {
+            'yellow': '#facc15',
+            'red': '#ef4444',
+            'blue': '#3b82f6',
+            'green': '#22c55e',
+            'pink': '#ec4899'
+        };
+        let playerColors = { p1: 'yellow', p2: 'green' };
 
         let roadX, roadW, laneW;
-        
+        let players = [];
+        let enemies = [];
+        let items = []; 
+        let lineOffset = 0;
+        let particles = [];
+        let ashParticles = [];
+
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
@@ -137,320 +468,602 @@
         window.addEventListener('resize', resize);
         resize();
 
-        const player = {
-            w: 50,
-            h: 90,
-            x: 0,
-            y: 0,
-            color: '#ef4444'
-        };
-
-        let enemies = [];
-        let lineOffset = 0;
-        let particles = [];
-
-        const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
+        const keys = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false, KeyA: false, KeyD: false, KeyW: false, KeyS: false };
 
         document.addEventListener('keydown', (e) => {
-            if(keys.hasOwnProperty(e.key)) keys[e.key] = true;
+            if (gameState === 'intro') { closeIntro(); return; }
+            if (e.code === 'Space') { if (gameState === 'playing') togglePause(); }
+            if (e.code === 'Enter') {
+                if (gameState === 'menu') prepareGame('single'); 
+                else if (gameState === 'color_select') startGameWithColors(); 
+                else if (gameState === 'gameover') resetGame();
+                else if (isPaused) resetGame();
+            }
+            if (e.code === 'Escape') {
+                if (gameState === 'gameover' || isPaused) goToMenu();
+                else if (gameState === 'color_select') goToMenu();
+                else if (gameState === 'playing') togglePause();
+            }
+            
+            // 无敌模式开关 (仅单人)
+            if (e.code === 'KeyI') {
+                if (gameState === 'playing' && currentMode === 'single' && players[0]) {
+                    players[0].isGodMode = !players[0].isGodMode;
+                    updateHUD();
+                    MusicManager.playTone(players[0].isGodMode ? 880 : 440, 'sine', 0.2);
+                }
+            }
+
+            // 颜色选择逻辑
+            if (gameState === 'color_select') {
+                const colorKeys = Object.keys(BANANA_COLORS);
+                const cycleColor = (player, dir) => {
+                    let currentIndex = colorKeys.indexOf(playerColors[player]);
+                    if (currentIndex === -1) currentIndex = 0;
+                    let newIndex = (currentIndex + dir + colorKeys.length) % colorKeys.length;
+                    playerColors[player] = colorKeys[newIndex];
+                    renderColorSwatches(player, player === 'p1' ? 'p1Swatches' : 'p2Swatches');
+                };
+
+                if (currentMode === 'single') {
+                    if (e.code === 'ArrowLeft' || e.code === 'KeyA') cycleColor('p1', -1);
+                    if (e.code === 'ArrowRight' || e.code === 'KeyD') cycleColor('p1', 1);
+                } else {
+                    if (e.code === 'KeyA') cycleColor('p1', -1);
+                    if (e.code === 'KeyD') cycleColor('p1', 1);
+                    if (e.code === 'ArrowLeft') cycleColor('p2', -1);
+                    if (e.code === 'ArrowRight') cycleColor('p2', 1);
+                }
+            }
+
+            if(keys.hasOwnProperty(e.code)) keys[e.code] = true;
         });
+        
         document.addEventListener('keyup', (e) => {
-            if(keys.hasOwnProperty(e.key)) keys[e.key] = false;
+            if(keys.hasOwnProperty(e.code)) keys[e.code] = false;
         });
 
-        let touchX = null;
         document.addEventListener('touchstart', (e) => {
-            if(gameState === 'playing') touchX = e.touches[0].clientX;
+            if (gameState === 'intro') { closeIntro(); return; }
         }, {passive: false});
 
+        function createPlayer(type, x, colorKey) { 
+            return { 
+                type: type, w: 50, h: 90, x: x, y: canvas.height - 140, 
+                color: BANANA_COLORS[colorKey], 
+                shieldCount: 0, isJumping: false, jumpTime: 0, jumpDuration: 800, alive: true, isCrushed: false, isGodMode: false
+            }; 
+        }
+
+        let touchX = null;
+        document.addEventListener('touchstart', (e) => { if(gameState === 'playing' && !isPaused) touchX = e.touches[0].clientX; }, {passive: false});
         document.addEventListener('touchmove', (e) => {
-            if(gameState === 'playing') {
-                e.preventDefault();
-                const currentTouchX = e.touches[0].clientX;
-                const diff = currentTouchX - touchX;
-                player.x += diff * 1.5;
-                
-                // 允许玩家稍微贴近边缘，但不能出界
-                if(player.x < roadX + 5) player.x = roadX + 5;
-                if(player.x > roadX + roadW - player.w - 5) player.x = roadX + roadW - player.w - 5;
-                
+            if(gameState === 'playing' && !isPaused && currentMode === 'single') {
+                e.preventDefault(); const currentTouchX = e.touches[0].clientX; const diff = currentTouchX - touchX;
+                if (players[0] && players[0].alive) {
+                    players[0].x += diff * 1.5;
+                    if(players[0].x < roadX + 5) players[0].x = roadX + 5;
+                    if(players[0].x > roadX + roadW - players[0].w - 5) players[0].x = roadX + roadW - players[0].w - 5;
+                }
                 touchX = currentTouchX;
             }
         }, {passive: false});
 
-        function initGame() {
-            player.x = canvas.width / 2 - player.w / 2;
-            player.y = canvas.height - player.h - 50;
-            enemies = [];
-            particles = [];
-            score = 0;
+        // --- Intro CG Animation ---
+        let introAnimId;
+        let introBananaOffset = 0;
+        let introTears = [];
+
+        function drawIntroScene() {
+            if (gameState !== 'intro') return;
+            const introCanvas = document.getElementById('introCanvas');
+            const ictx = introCanvas.getContext('2d');
+            const w = introCanvas.width; const h = introCanvas.height;
+            ictx.clearRect(0, 0, w, h);
+            const mx = w / 2; const my = h / 2 + 20; const mw = 180; const mh = 300;
             
-            gameSpeed = baseSpeed;
+            ictx.fillStyle = '#8d5524'; ictx.beginPath(); ictx.ellipse(mx, my + 50, mw * 0.4, mh * 0.3, 0, 0, Math.PI * 2); ictx.fill();
+            ictx.beginPath(); ictx.arc(mx, my - 50, mw * 0.4, 0, Math.PI * 2); ictx.fill();
+            ictx.beginPath(); ictx.arc(mx - 60, my - 50, 20, 0, Math.PI*2); ictx.fill();
+            ictx.beginPath(); ictx.arc(mx + 60, my - 50, 20, 0, Math.PI*2); ictx.fill();
+            ictx.fillStyle = '#e0ac69'; ictx.beginPath(); ictx.ellipse(mx, my - 40, mw * 0.3, mh * 0.2, 0, 0, Math.PI * 2); ictx.fill();
+            ictx.fillStyle = '#000'; ictx.beginPath(); ictx.moveTo(mx - 30, my - 60); ictx.lineTo(mx - 10, my - 50); ictx.stroke(); ictx.beginPath(); ictx.moveTo(mx + 30, my - 60); ictx.lineTo(mx + 10, my - 50); ictx.stroke();
+            ictx.beginPath(); ictx.arc(mx - 20, my - 50, 5, 0, Math.PI*2); ictx.fill(); ictx.beginPath(); ictx.arc(mx + 20, my - 50, 5, 0, Math.PI*2); ictx.fill();
+            ictx.fillStyle = '#8d5524'; ictx.beginPath(); ictx.ellipse(mx - 60, my + 50, 30, 80, 0.5, 0, Math.PI*2); ictx.fill(); ictx.beginPath(); ictx.ellipse(mx + 60, my + 50, 30, 80, -0.5, 0, Math.PI*2); ictx.fill();
+
+            introBananaOffset = Math.sin(Date.now() / 50) * 3;
+            const bx = mx + introBananaOffset; const by = my + 60; const bw = 80; const bh = 140;
+            ictx.save(); ictx.translate(bx, by); ictx.rotate(-0.2);
+            ictx.fillStyle = '#facc15'; ictx.strokeStyle = '#a16207'; ictx.lineWidth = 3;
+            ictx.beginPath(); ictx.moveTo(0, -bh/2); ictx.quadraticCurveTo(bw, 0, 0, bh/2); ictx.quadraticCurveTo(-bw/2, 0, 0, -bh/2); ictx.fill(); ictx.stroke();
+            ictx.fillStyle = '#000'; ictx.beginPath(); ictx.arc(-10, -20, 3, 0, Math.PI*2); ictx.fill(); ictx.beginPath(); ictx.arc(10, -20, 3, 0, Math.PI*2); ictx.fill(); ictx.beginPath(); ictx.arc(0, 10, 10, Math.PI, 0); ictx.stroke();
+            if (Math.random() < 0.1) { introTears.push({x: -10, y: -15, vy: 2, life: 1}); introTears.push({x: 10, y: -15, vy: 2, life: 1}); }
+            ictx.fillStyle = '#3b82f6'; for (let i = introTears.length - 1; i >= 0; i--) { let t = introTears[i]; ictx.beginPath(); ictx.arc(t.x, t.y, 4 * t.life, 0, Math.PI*2); ictx.fill(); t.y += t.vy; t.life -= 0.02; if (t.life <= 0) introTears.splice(i, 1); }
+            ictx.fillStyle = '#bae6fd'; ictx.beginPath(); ictx.ellipse(-25, -40, 4, 6, 0.3, 0, Math.PI*2); ictx.fill();
+            ictx.restore();
+            introAnimId = requestAnimationFrame(drawIntroScene);
+        }
+
+        function closeIntro() {
+            cancelAnimationFrame(introAnimId);
+            document.getElementById('introScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('muteBtn').classList.remove('hidden');
+            gameState = 'menu';
+        }
+
+        drawIntroScene();
+
+        function toggleMute() { MusicManager.toggleMute(); }
+
+        // --- 颜色选择逻辑 ---
+        function renderColorSwatches(playerId, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            Object.keys(BANANA_COLORS).forEach(color => {
+                const swatch = document.createElement('div');
+                swatch.className = `color-swatch ${playerColors[playerId] === color ? 'selected' : ''}`;
+                swatch.style.backgroundColor = BANANA_COLORS[color];
+                swatch.onclick = () => {
+                    playerColors[playerId] = color;
+                    renderColorSwatches(playerId, containerId); 
+                };
+                container.appendChild(swatch);
+            });
+        }
+
+        function prepareGame(mode) {
+            currentMode = mode;
+            gameState = 'color_select'; 
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('colorScreen').classList.remove('hidden');
+            renderColorSwatches('p1', 'p1Swatches');
+            if (mode === 'multi') {
+                document.getElementById('p2Select').classList.remove('hidden');
+                renderColorSwatches('p2', 'p2Swatches');
+            } else {
+                document.getElementById('p2Select').classList.add('hidden');
+            }
+        }
+
+        function startGameWithColors() {
+            document.getElementById('colorScreen').classList.add('hidden');
+            startGame(currentMode);
+        }
+
+        function startGame(mode = 'single') {
+            if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
+            isPaused = false;
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('sceneHud').classList.remove('hidden');
+            MusicManager.init();
+            gameState = 'playing';
+            initGame(mode);
+            lastTime = 0;
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function initGame(mode) {
+            currentMode = mode;
+            players = [];
+            if (mode === 'single') {
+                players.push(createPlayer('p1', canvas.width / 2 - 25, playerColors.p1));
+            }
+            else {
+                const center = canvas.width / 2;
+                players.push(createPlayer('p1', center - 80, playerColors.p1));
+                players.push(createPlayer('p2', center + 30, playerColors.p2));
+            }
+            enemies = []; items = []; particles = []; ashParticles = [];
+            score = 0; 
+            playTime = 0;
+            gameSpeed = baseSpeed; 
             difficultyMultiplier = 1;
-            
+            currentScene = scenes[0]; MusicManager.playTheme(currentScene.musicTheme);
             updateHUD();
         }
 
-        function spawnEnemy() {
-            // 1. 先确定车型和大小
-            const type = Math.random();
-            let color = '#3b82f6';
-            let speedFactor = 0.8;
-            let width = 50;
-            let height = 90;
+        function togglePause() {
+            isPaused = !isPaused;
+            const pauseScreen = document.getElementById('pauseScreen');
+            if (isPaused) { pauseScreen.classList.remove('hidden'); MusicManager.stop(); }
+            else { pauseScreen.classList.add('hidden'); MusicManager.playTheme(currentScene.musicTheme); }
+        }
 
-            if (type > 0.7) {
-                color = '#22c55e';
-                speedFactor = 0.6;
-                width = 60;
-                height = 110;
-            } else if (type > 0.9) {
-                color = '#eab308';
-                speedFactor = 1.1;
+        function spawnItem() {
+            const width = 40; const height = 40;
+            const maxSpawnX = roadX + roadW - width - 10; const minSpawnX = roadX + 10;
+            const randomX = Math.random() * (maxSpawnX - minSpawnX) + minSpawnX;
+            const spawnY = -50;
+            
+            // 优化检测逻辑
+            const safe = enemies.every(e => {
+                return (
+                    randomX + width < e.x ||    
+                    randomX > e.x + e.w ||      
+                    spawnY + height < e.y ||    
+                    spawnY > e.y + e.h          
+                );
+            });
+
+            if (safe) items.push({ x: randomX, y: spawnY, w: width, h: height, active: true });
+        }
+
+        function spawnEnemy() {
+            // 统计当前屏幕上的猴子数量
+            const monkeyCount = enemies.filter(e => e.type === 'monkey').length;
+
+            // 10% 概率生成猴子，且同屏不超过 2 只
+            let isMonkey = Math.random() < 0.1;
+            if (monkeyCount >= 2) isMonkey = false;
+
+            let width, height, color, type;
+            let speedFactor = Math.random() * 0.6 + 0.7;
+            let canSteer = false;
+
+            if (isMonkey) { 
+                width = 90; height = 180; color = '#8d5524'; type = 'monkey'; speedFactor = 0.96; canSteer = true; 
+            } 
+            else {
+                type = 'banana'; width = 50; height = 90; color = '#facc15'; 
+                if (speedFactor < 0.9) { width = 60; height = 110; } 
+                canSteer = false; 
             }
 
-            // 2. 随机位置生成逻辑 (不再使用固定车道)
-            // 允许车辆生成在路面的任何 X 位置，只要它在路面内
-            const maxSpawnX = roadX + roadW - width - 5; // 右边界 (留5px缝隙)
-            const minSpawnX = roadX + 5;                 // 左边界 (留5px缝隙)
+            const maxSpawnX = roadX + roadW - width - 5; const minSpawnX = roadX + 5;
             const randomX = Math.random() * (maxSpawnX - minSpawnX) + minSpawnX;
-            const spawnY = -150;
-
-            // 3. 碰撞重叠检测
-            // 检查新生成的坐标是否会与现有的车重叠
+            const spawnY = -height - 50; 
             const tooClose = enemies.some(e => {
-                // 垂直距离检查：如果垂直距离拉得不够开，就认为有危险
-                const dy = Math.abs(e.y - spawnY);
-                if (dy > 180) return false; // 垂直距离够远，不需要检查水平重叠
-
-                // 水平重叠检查
-                // 既然垂直距离很近，那水平距离必须拉开，否则就撞了
-                const dx = Math.abs(e.x - randomX);
-                const combinedHalfWidths = (e.w / 2) + (width / 2);
-                
-                // 要求两车之间至少留出 15px 的空隙，否则无法通过
+                const dy = Math.abs(e.y - spawnY); if (dy > height * 1.5) return false; 
+                const dx = Math.abs(e.x - randomX); const combinedHalfWidths = (e.w / 2) + (width / 2);
                 return dx < combinedHalfWidths + 15; 
             });
             
-            if (!tooClose) {
-                enemies.push({
-                    x: randomX,
-                    y: spawnY,
-                    w: width,
-                    h: height,
-                    color: color,
-                    // 随机速度：在基础速度上增加更多随机性
-                    speed: (Math.random() * 3 + 2.5) * speedFactor 
-                });
-            }
+            if (!tooClose) { enemies.push({ type, x: randomX, y: spawnY, w: width, h: height, color, speed: (Math.random() * 3 + 2.5) * speedFactor, canSteer, eatingTimer: 0 }); }
         }
 
         function createExplosion(x, y, color) {
-            for (let i = 0; i < 20; i++) {
-                particles.push({
-                    x: x,
-                    y: y,
-                    vx: (Math.random() - 0.5) * 15,
-                    vy: (Math.random() - 0.5) * 15,
-                    life: 1.0,
-                    color: color
-                });
-            }
+            for (let i = 0; i < 25; i++) { particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 15, vy: (Math.random() - 0.5) * 15, life: 1.0, color: color }); }
+        }
+        
+        function createAsh() {
+            if (currentScene.name === '🌋 烈焰火山') { ashParticles.push({ x: Math.random() * canvas.width, y: -10, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3 + 2, size: Math.random() * 3 + 1, life: 1.0 }); }
         }
 
         function update(dt) {
             if (gameState !== 'playing') return;
+            
+            playTime += dt / 1000;
 
-            difficultyMultiplier = 1 + (score / 2000);
+            // 速度公式： (100 + (2.5*t - min(100, 0.02*t))) / 100
+            const valA = 100;
+            const valB = 2.5 * playTime;
+            const valC = Math.min(100, 0.02 * playTime);
+            difficultyMultiplier = (valA + (valB - valC)) / 100;
+            
             const currentSpeed = gameSpeed * difficultyMultiplier;
 
+            const sceneIndex = Math.floor(score / 1000) % scenes.length;
+            if (currentScene !== scenes[sceneIndex]) {
+                currentScene = scenes[sceneIndex];
+                document.getElementById('sceneName').innerText = currentScene.name;
+                MusicManager.playTheme(currentScene.musicTheme);
+            }
+
             const moveSpeed = 8;
-            if (keys.ArrowLeft || keys.a) player.x -= moveSpeed;
-            if (keys.ArrowRight || keys.d) player.x += moveSpeed;
+            
+            players.forEach(p => {
+                if (!p.alive) return; 
+                if (p.type === 'p1') {
+                    if (keys.KeyA || (currentMode === 'single' && keys.ArrowLeft)) p.x -= moveSpeed;
+                    if (keys.KeyD || (currentMode === 'single' && keys.ArrowRight)) p.x += moveSpeed;
+                    if (keys.KeyW || (currentMode === 'single' && keys.ArrowUp)) p.y -= moveSpeed;
+                    if (keys.KeyS || (currentMode === 'single' && keys.ArrowDown)) p.y += moveSpeed;
+                }
+                else if (p.type === 'p2') {
+                    if (keys.ArrowLeft) p.x -= moveSpeed;
+                    if (keys.ArrowRight) p.x += moveSpeed;
+                    if (keys.ArrowUp) p.y -= moveSpeed;
+                    if (keys.ArrowDown) p.y += moveSpeed;
+                }
+                const pInsetX = p.w * 0.2; 
+                const pInsetY = p.h * 0.15;
+                
+                if (p.x < roadX + 5) p.x = roadX + 5; 
+                if (p.x > roadX + roadW - p.w - 5) p.x = roadX + roadW - p.w - 5;
+                
+                if (p.y < 50) p.y = 50; 
+                if (p.y > canvas.height - p.h - 10) p.y = canvas.height - p.h - 10;
+                if (p.isJumping) { p.jumpTime -= dt; if (p.jumpTime <= 0) p.isJumping = false; }
+            });
 
-            // 玩家边界限制：更贴近边缘
-            if (player.x < roadX + 5) player.x = roadX + 5;
-            if (player.x > roadX + roadW - player.w - 5) player.x = roadX + roadW - player.w - 5;
+            // PVP 弹开
+            if (currentMode === 'multi' && players[0].alive && players[1].alive) {
+                const p1 = players[0]; const p2 = players[1];
+                const overlap = 5;
+                if (
+                    p1.x < p2.x + p2.w - overlap && 
+                    p1.x + p1.w > p2.x + overlap && 
+                    p1.y < p2.y + p2.h - overlap && 
+                    p1.y + p1.h > p2.y + overlap
+                ) {
+                    if (!p1.isJumping && !p2.isJumping) {
+                        const bounceForce = 20;
+                        const center1 = p1.x + p1.w / 2;
+                        const center2 = p2.x + p2.w / 2;
+                        if (center1 < center2) { p1.x -= bounceForce; p2.x += bounceForce; } 
+                        else { p1.x += bounceForce; p2.x -= bounceForce; }
+                        if (p1.y < p2.y) { p1.y -= 5; p2.y += 5; } else { p1.y += 5; p2.y -= 5; }
+                        MusicManager.playTone(200, 'square', 0.1);
+                        createExplosion((p1.x + p2.x + p1.w)/2, (p1.y + p2.y + p1.h)/2, '#ffffff');
+                        [p1, p2].forEach(p => {
+                            if(p.x < roadX + 5) p.x = roadX + 5;
+                            if(p.x > roadX + roadW - p.w - 5) p.x = roadX + roadW - p.w - 5;
+                        });
+                    }
+                }
+            }
 
-            lineOffset += currentSpeed;
-            if (lineOffset > 80) lineOffset = 0;
-
-            // 生成频率：稍微提高一点尝试频率，因为随机位置更容易失败
+            lineOffset += currentSpeed; if (lineOffset > 80) lineOffset = 0;
             if (Math.random() < 0.03 * difficultyMultiplier) spawnEnemy();
+            if (Math.random() < 0.003) spawnItem();
+            if (currentScene.name === '🌋 烈焰火山' && Math.random() < 0.2) createAsh();
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i]; item.y += currentSpeed;
+                players.forEach(p => {
+                    if (p.alive && !p.isJumping && p.x < item.x + item.w && p.x + p.w > item.x && p.y < item.y + item.h && p.y + p.h > item.y && item.active) {
+                        p.shieldCount++; item.active = false; updateHUD(); MusicManager.playTone(880, 'sine', 0.1);
+                    }
+                });
+                if (!item.active || item.y > canvas.height) items.splice(i, 1);
+            }
 
             for (let i = enemies.length - 1; i >= 0; i--) {
-                let e = enemies[i];
-                e.y += e.speed + currentSpeed;
+                let e = enemies[i]; e.y += e.speed + currentSpeed;
+                if (e.eatingTimer && e.eatingTimer > 0) e.eatingTimer--;
 
-                const padding = 6;
-                if (
-                    player.x + padding < e.x + e.w - padding &&
-                    player.x + player.w - padding > e.x + padding &&
-                    player.y + padding < e.y + e.h - padding &&
-                    player.y + player.h - padding > e.y + padding
-                ) {
-                    gameOver();
-                    createExplosion(player.x + player.w/2, player.y + player.h/2, '#ff0000');
-                    return;
+                if (e.canSteer) {
+                    let targetP = null; let minDist = 9999;
+                    players.forEach(p => {
+                        if (p.alive) { const dist = Math.abs((p.x + p.w/2) - (e.x + e.w/2)); if (dist < minDist) { minDist = dist; targetP = p; } }
+                    });
+                    if (targetP) {
+                        const enemyCenter = e.x + e.w / 2; const playerCenter = targetP.x + targetP.w / 2; const steerSpeed = 1.0 * difficultyMultiplier; 
+                        if (enemyCenter < playerCenter - 5) e.x += steerSpeed; else if (enemyCenter > playerCenter + 5) e.x -= steerSpeed;
+                    }
+                    if (e.x < roadX + 5) e.x = roadX + 5; if (e.x > roadX + roadW - e.w - 5) e.x = roadX + roadW - e.w - 5;
                 }
 
-                if (e.y > canvas.height) {
-                    enemies.splice(i, 1);
-                    score += 10;
-                    updateHUD();
+                if (e.type === 'monkey') {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        if (i === j) continue; let target = enemies[j];
+                        if (target.type === 'banana') {
+                            if (e.x < target.x + target.w && e.x + e.w > target.x && e.y < target.y + target.h && e.y + e.h > target.y) {
+                                createExplosion(target.x + target.w/2, target.y + target.h/2, '#facc15');
+                                enemies.splice(j, 1); if (j < i) i--; e.eatingTimer = 30; 
+                            }
+                        }
+                    }
+                }
+
+                players.forEach(p => {
+                    if (p.alive && !p.isJumping) {
+                        const pInsetX = p.w * 0.2; 
+                        const pInsetY = p.h * 0.15;
+                        const eInsetX = e.w * 0.1;
+                        const eInsetY = e.h * 0.1;
+
+                        if (p.x + pInsetX < e.x + e.w - eInsetX && p.x + p.w - pInsetX > e.x + eInsetX && p.y + pInsetY < e.y + e.h - eInsetY && p.y + p.h - pInsetY > e.y + eInsetY) {
+                            
+                            // 无敌判断 (仅单人有效，或p.isGodMode被作弊激活)
+                            if (p.isGodMode) {
+                                createExplosion(e.x + e.w/2, e.y + e.h/2, '#a855f7');
+                                MusicManager.playTone(300, 'sawtooth', 0.1);
+                                e.y = canvas.height + 100; 
+                                score += 50; 
+                                updateHUD();
+                                return;
+                            }
+
+                            if (p.shieldCount > 0) { p.shieldCount--; p.isJumping = true; p.jumpTime = p.jumpDuration; updateHUD(); MusicManager.playTone(600, 'square', 0.2); }
+                            else { 
+                                p.alive = false; 
+                                p.isCrushed = true; // 启用压扁特效
+                                createExplosion(p.x + p.w/2, p.y + p.h/2, '#ffffff'); 
+                                MusicManager.playTone(100, 'sawtooth', 0.5); 
+                            }
+                        }
+                    }
+                });
+
+                if (e.y > canvas.height) { 
+                    enemies.splice(i, 1); 
+                    // 避障奖励
+                    if (players.some(p => p.alive)) score += 10; 
+                    updateHUD(); 
                 }
             }
 
-            for (let i = particles.length - 1; i >= 0; i--) {
-                let p = particles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.life -= 0.05;
-                if (p.life <= 0) particles.splice(i, 1);
+            if (players.every(p => !p.alive)) { gameOver(); return; }
+
+            for (let i = particles.length - 1; i >= 0; i--) { let p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.05; if (p.life <= 0) particles.splice(i, 1); }
+            for (let i = ashParticles.length - 1; i >= 0; i--) { let p = ashParticles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.01; if (p.life <= 0 || p.y > canvas.height) ashParticles.splice(i, 1); }
+
+            // 时间自然得分
+            if (players.some(p => p.alive)) {
+                score += 0.15 + (playTime * 0.005);
             }
-
-            score += 0.1;
         }
 
-        function roundRect(ctx, x, y, width, height, radius, fill) {
-            ctx.beginPath();
-            ctx.moveTo(x + radius, y);
-            ctx.lineTo(x + width - radius, y);
-            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-            ctx.lineTo(x + width, y + height - radius);
-            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-            ctx.lineTo(x + radius, y + height);
-            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-            ctx.lineTo(x, y + radius);
-            ctx.quadraticCurveTo(x, y, x + radius, y);
-            ctx.closePath();
-            if (fill) ctx.fill();
+        function drawStar(cx, cy, spikes, outerRadius, innerRadius, color) {
+            let rot = Math.PI / 2 * 3; let x = cx; let y = cy; let step = Math.PI / spikes; ctx.beginPath(); ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) { x = cx + Math.cos(rot) * outerRadius; y = cy + Math.sin(rot) * outerRadius; ctx.lineTo(x, y); rot += step; x = cx + Math.cos(rot) * innerRadius; y = cy + Math.sin(rot) * innerRadius; ctx.lineTo(x, y); rot += step; }
+            ctx.lineTo(cx, cy - outerRadius); ctx.closePath(); ctx.lineWidth = 3; ctx.strokeStyle = '#d97706'; ctx.stroke(); ctx.fillStyle = color; ctx.fill();
         }
 
-        function drawCar(x, y, w, h, color) {
-            ctx.fillStyle = 'rgba(0,0,0,0.5)';
-            ctx.fillRect(x + 5, y + 5, w, h);
+        function drawMonkey(x, y, w, h, isEating) {
+            ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + w/2 + 5, y + h - 10, w/3, 10, 0, 0, Math.PI * 2); ctx.fill();
+            const furColor = '#8d5524'; const faceColor = '#e0ac69'; 
+            ctx.fillStyle = furColor; ctx.beginPath(); ctx.ellipse(x + w/2, y + h * 0.65, w * 0.35, h * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(x + w * 0.15, y + h * 0.5, w * 0.1, h * 0.15, 0.5, 0, Math.PI * 2); ctx.ellipse(x + w * 0.85, y + h * 0.5, w * 0.1, h * 0.15, -0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(x + w * 0.3, y + h * 0.85, w * 0.1, h * 0.15, 0, 0, Math.PI * 2); ctx.ellipse(x + w * 0.7, y + h * 0.85, w * 0.1, h * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + w/2, y + h * 0.3, w * 0.35, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + w * 0.15, y + h * 0.3, w * 0.1, 0, Math.PI * 2); ctx.arc(x + w * 0.85, y + h * 0.3, w * 0.1, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = faceColor; ctx.beginPath(); ctx.arc(x + w/2 - w*0.1, y + h * 0.28, w * 0.15, 0, Math.PI * 2); ctx.arc(x + w/2 + w*0.1, y + h * 0.28, w * 0.15, 0, Math.PI * 2); ctx.ellipse(x + w/2, y + h * 0.35, w * 0.22, w * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + w/2 - w*0.1, y + h * 0.28, w * 0.04, 0, Math.PI * 2); ctx.arc(x + w/2 + w*0.1, y + h * 0.28, w * 0.04, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(x + w/2, y + h * 0.35, w * 0.02, 0, Math.PI * 2); ctx.fill();
+            if (isEating) { ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.arc(x + w/2, y + h * 0.40, w * 0.1, 0, Math.PI * 2); ctx.fill(); } 
+            else { ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + w/2, y + h * 0.38, w * 0.08, 0, Math.PI, false); ctx.stroke(); }
+            ctx.restore();
+        }
 
-            ctx.fillStyle = '#111';
-            const wheelH = 16;
-            const wheelW = 8;
-            ctx.fillRect(x - 2, y + 12, wheelW, wheelH);
-            ctx.fillRect(x + w - 6, y + 12, wheelW, wheelH);
-            ctx.fillRect(x - 2, y + h - 28, wheelW, wheelH);
-            ctx.fillRect(x + w - 6, y + h - 28, wheelW, wheelH);
-
-            ctx.fillStyle = color;
-            roundRect(ctx, x, y, w, h, 6, true);
-
-            ctx.fillStyle = '#111';
-            roundRect(ctx, x + 6, y + 20, w - 12, h - 45, 4, true);
+        function drawBanana(x, y, w, h, color, isJumping = false, jumpProgress = 0, isCrushed = false) {
+            ctx.save();
+            let visualY = y; let scale = 1; let shadowScale = 1;
             
-            ctx.fillStyle = 'rgba(255,255,255,0.2)';
-            ctx.fillRect(x + 8, y + h - 35, w - 16, 6);
+            if (isCrushed) {
+                const crushScaleY = 0.6; const crushScaleX = 1.3;
+                ctx.translate(x + w/2, y + h); ctx.scale(crushScaleX, crushScaleY); ctx.rotate(Math.PI / 6); ctx.translate(-(x + w/2), -(y + h));
+                visualY = y + h * (1 - crushScaleY); 
+            } else if (isJumping) { 
+                const jumpHeight = Math.sin(jumpProgress * Math.PI) * 80; visualY = y - jumpHeight; 
+                scale = 1 + Math.sin(jumpProgress * Math.PI) * 0.5; shadowScale = 1 - Math.sin(jumpProgress * Math.PI) * 0.3; 
+            }
 
-            ctx.fillStyle = '#fff7ed';
-            ctx.fillRect(x + 4, y + 2, 8, 6);
-            ctx.fillRect(x + w - 12, y + 2, 8, 6);
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); const shadowW = (w/3) * shadowScale; const shadowH = (h/2.2) * shadowScale; const shadowY = isCrushed ? visualY + h/2 + 5 : y + h/2 + 5; ctx.ellipse(x + w/2 + 5, shadowY, shadowW, shadowH, 0, 0, Math.PI * 2); ctx.fill();
 
-            ctx.fillStyle = '#b91c1c';
-            ctx.fillRect(x + 4, y + h - 6, 8, 4);
-            ctx.fillRect(x + w - 12, y + h - 6, 8, 4);
+            if (isJumping) { ctx.translate(x + w/2, visualY + h/2); ctx.scale(scale, scale); ctx.translate(-(x + w/2), -(visualY + h/2)); }
+            
+            const bananaYellow = '#facc15'; const bananaDark = '#a16207';   
+            let fillColor = color || bananaYellow;
+            if (color === '#ef4444') fillColor = '#ef4444';
+            if (isCrushed && !isJumping) fillColor = '#d97706'; 
+
+            ctx.fillStyle = fillColor; ctx.strokeStyle = bananaDark; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            
+            ctx.beginPath(); ctx.moveTo(x + w/2, visualY + 5); 
+            if (isCrushed) {
+                ctx.bezierCurveTo(x + w + 20, visualY + h * 0.3, x - 20, visualY + h * 0.5, x + w/2, visualY + h - 5);
+                ctx.bezierCurveTo(x + w * 0.1, visualY + h * 0.6, x + w * 0.4, visualY + h * 0.3, x + w/2, visualY + 5);
+            } else {
+                ctx.bezierCurveTo(x + w + 10, visualY + h * 0.3, x + w + 10, visualY + h * 0.7, x + w/2, visualY + h - 5); ctx.bezierCurveTo(x + w * 0.15, visualY + h * 0.7, x + w * 0.15, visualY + h * 0.3, x + w/2, visualY + 5); 
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#713f12'; 
+            if (isCrushed) {
+                ctx.beginPath(); ctx.moveTo(x + w * 0.3, visualY + h * 0.4); ctx.lineTo(x + w * 0.7, visualY + h * 0.6); ctx.stroke(); ctx.beginPath(); ctx.arc(x + w * 0.5, visualY + h * 0.5, 5, 0, Math.PI*2); ctx.fill();
+            } else {
+                ctx.beginPath(); ctx.strokeStyle = 'rgba(161, 98, 7, 0.4)'; ctx.lineWidth = 2; ctx.moveTo(x + w * 0.45, visualY + 15); ctx.quadraticCurveTo(x + w * 0.2, visualY + h/2, x + w * 0.45, visualY + h - 15); ctx.stroke();
+            }
+
+            const stemGradient = ctx.createLinearGradient(x + w/2, visualY - 5, x + w/2, visualY + 10); stemGradient.addColorStop(0, '#3f6212'); stemGradient.addColorStop(1, '#a16207'); ctx.fillStyle = stemGradient; ctx.beginPath(); ctx.moveTo(x + w/2 - 3, visualY + 6); ctx.lineTo(x + w/2 - 5, visualY - 4); ctx.quadraticCurveTo(x + w/2, visualY - 8, x + w/2 + 5, visualY - 4); ctx.lineTo(x + w/2 + 3, visualY + 6); ctx.fill();
+            ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.moveTo(x + w/2, visualY + h - 5); ctx.arc(x + w/2, visualY + h - 4, 3.5, 0.2, Math.PI * 1.8); ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w * 0.7, visualY + h * 0.15); ctx.quadraticCurveTo(x + w * 0.95, visualY + h * 0.5, x + w * 0.7, visualY + h * 0.85); ctx.stroke();
+            
+            if (isJumping) {
+                ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + w * 0.35, visualY + h * 0.35, 4, 0, Math.PI * 2); ctx.arc(x + w * 0.65, visualY + h * 0.35, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + w * 0.5, visualY + h * 0.45, 12, 0, Math.PI, false); ctx.stroke();
+                ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w * 0.5, visualY + h * 0.45, 12, 0, Math.PI, false); ctx.fill();
+            } else if (isCrushed) {
+                ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(x + w*0.3, visualY + h*0.3); ctx.lineTo(x + w*0.4, visualY + h*0.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + w*0.4, visualY + h*0.3); ctx.lineTo(x + w*0.3, visualY + h*0.4); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x + w*0.6, visualY + h*0.3); ctx.lineTo(x + w*0.7, visualY + h*0.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + w*0.7, visualY + h*0.3); ctx.lineTo(x + w*0.6, visualY + h*0.4); ctx.stroke();
+            }
+            ctx.restore();
         }
 
         function draw() {
-            ctx.fillStyle = '#166534';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = currentScene.bgColor; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            for (let y = -100 + (lineOffset % 200); y < canvas.height; y += 200) { if (currentScene.drawDecoration) currentScene.drawDecoration(ctx, y, 'left'); }
+            for (let y = -100 + (lineOffset % 200); y < canvas.height; y += 200) { if (currentScene.drawDecoration) currentScene.drawDecoration(ctx, y, 'right'); }
+            ctx.fillStyle = currentScene.roadColor; ctx.fillRect(roadX, 0, roadW, canvas.height);
+            ctx.fillStyle = '#fff'; ctx.fillRect(roadX - 10, 0, 10, canvas.height); ctx.fillRect(roadX + roadW, 0, 10, canvas.height);
+            const curbSize = 40; for (let i = -curbSize; i < canvas.height; i += curbSize) { const color = (Math.floor((i + lineOffset) / curbSize) % 2 === 0) ? currentScene.curbColorA : currentScene.curbColorB; ctx.fillStyle = color; ctx.fillRect(roadX - 15, i + (lineOffset % curbSize), 15, curbSize); ctx.fillRect(roadX + roadW, i + (lineOffset % curbSize), 15, curbSize); }
+            ctx.fillStyle = currentScene.lineColor || 'rgba(255, 255, 255, 0.3)'; for (let i = 1; i < 4; i++) { let x = roadX + (laneW * i); for (let j = -80; j < canvas.height; j += 80) { ctx.fillRect(x - 2, j + (lineOffset % 80), 4, 40); } }
+            if (currentScene.name === '🌋 烈焰火山') { ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { let y = ((Date.now()/5 + i*200) % (canvas.height + 200)) - 100; ctx.beginPath(); ctx.moveTo(roadX + 20, y); ctx.lineTo(roadX + roadW - 20, y + 50); ctx.stroke(); } }
 
-            ctx.fillStyle = '#374151';
-            ctx.fillRect(roadX, 0, roadW, canvas.height);
-            
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(roadX - 10, 0, 10, canvas.height);
-            ctx.fillRect(roadX + roadW, 0, 10, canvas.height);
-            
-            const curbSize = 40;
-            for (let i = -curbSize; i < canvas.height; i += curbSize) {
-                const color = (Math.floor((i + lineOffset) / curbSize) % 2 === 0) ? '#ef4444' : '#fff';
-                ctx.fillStyle = color;
-                ctx.fillRect(roadX - 15, i + (lineOffset % curbSize), 15, curbSize);
-                ctx.fillRect(roadX + roadW, i + (lineOffset % curbSize), 15, curbSize);
-            }
+            items.forEach(item => { drawStar(item.x + item.w/2, item.y + item.h/2, 5, item.w/2, item.w/4, '#fcd34d'); });
 
-            // 绘制车道线 (即使没有固定车道，视觉上的虚线还是保留比较好看)
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; // 稍微调淡一点，表明不限制车道
-            for (let i = 1; i < 4; i++) {
-                let x = roadX + (laneW * i);
-                for (let j = -80; j < canvas.height; j += 80) {
-                    ctx.fillRect(x - 2, j + (lineOffset % 80), 4, 40);
+            enemies.forEach(e => { if (e.type === 'monkey') drawMonkey(e.x, e.y, e.w, e.h, e.eatingTimer > 0); else drawBanana(e.x, e.y, e.w, e.h, e.color); });
+
+            if (gameState !== 'gameover' || particles.length > 0 || players.some(p => p.isCrushed)) {
+                if (!(gameState === 'gameover' && particles.length === 0 && !players.some(p => p.isCrushed))) {
+                    players.forEach(p => {
+                        if (!p.alive && !p.isCrushed) return;
+                        if (p.isGodMode && !p.isJumping) {
+                            ctx.save(); ctx.beginPath(); ctx.arc(p.x + p.w/2, p.y + p.h/2, Math.max(p.w, p.h) * 0.8, 0, Math.PI*2);
+                            ctx.fillStyle = `rgba(168, 85, 247, ${0.2 + Math.sin(Date.now() / 100) * 0.1})`; ctx.fill();
+                            ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 4; ctx.setLineDash([2, 4]); ctx.lineDashOffset = -Date.now() / 20; ctx.stroke(); ctx.restore();
+                        }
+                        if (p.shieldCount > 0 && !p.isJumping) { 
+                            ctx.save(); ctx.beginPath(); ctx.arc(p.x + p.w/2, p.y + p.h/2, Math.max(p.w, p.h) * 0.75, 0, Math.PI*2);
+                            ctx.fillStyle = 'rgba(252, 211, 77, 0.1)'; ctx.fill(); 
+                            ctx.shadowColor = 'white'; ctx.shadowBlur = 10;
+                            ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]); ctx.stroke(); 
+                            ctx.shadowBlur = 0; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+                            ctx.restore();
+                        }
+                        let jumpProgress = 0;
+                        if (p.isJumping) jumpProgress = 1 - (p.jumpTime / p.jumpDuration);
+                        drawBanana(p.x, p.y, p.w, p.h, p.color, p.isJumping, jumpProgress, p.isCrushed);
+                    });
                 }
             }
 
-            enemies.forEach(e => drawCar(e.x, e.y, e.w, e.h, e.color));
-
-            if (gameState !== 'gameover' || particles.length > 0) {
-                if (!(gameState === 'gameover' && particles.length > 0)) {
-                    drawCar(player.x, player.y, player.w, player.h, player.color);
-                }
-            }
-
-            particles.forEach(p => {
-                ctx.globalAlpha = p.life;
-                ctx.fillStyle = p.color;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, Math.random() * 6 + 3, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalAlpha = 1.0;
-            });
+            particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, Math.random() * 6 + 3, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1.0; });
+            ashParticles.forEach(p => { ctx.fillStyle = `rgba(200, 200, 200, ${p.life})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); });
         }
 
         function gameLoop(timestamp) {
-            if (!lastTime) lastTime = timestamp;
-            const dt = timestamp - lastTime;
-            lastTime = timestamp;
-
-            update(dt);
-            draw();
-
-            if (gameState === 'playing' || particles.length > 0) {
-                animationId = requestAnimationFrame(gameLoop);
-            } else {
-                animationId = null; 
-            }
+            if (isPaused) { lastTime = timestamp; animationId = requestAnimationFrame(gameLoop); return; }
+            if (!lastTime) lastTime = timestamp; const dt = timestamp - lastTime; lastTime = timestamp;
+            update(dt); draw();
+            if (gameState === 'playing' || particles.length > 0) animationId = requestAnimationFrame(gameLoop); else animationId = null;
         }
 
-        function startGame() {
-            if (animationId) {
-                cancelAnimationFrame(animationId);
-                animationId = null;
-            }
-
+        function startGame(mode = 'single') {
+            if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
+            isPaused = false;
+            document.getElementById('pauseScreen').classList.add('hidden');
             document.getElementById('startScreen').classList.add('hidden');
             document.getElementById('gameOverScreen').classList.add('hidden');
             document.getElementById('hud').classList.remove('hidden');
-            
+            document.getElementById('sceneHud').classList.remove('hidden');
+            MusicManager.init();
             gameState = 'playing';
-            initGame();
-            
+            initGame(mode);
             lastTime = 0;
             animationId = requestAnimationFrame(gameLoop);
         }
 
         function gameOver() {
-            gameState = 'gameover';
+            gameState = 'gameover'; isPaused = false; 
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('sceneHud').classList.add('hidden');
+            MusicManager.stop();
             const currentScore = Math.floor(score);
-            if (currentScore > highScore) {
-                highScore = currentScore;
-                localStorage.setItem('racing_high_score', highScore);
-            }
-
+            if (currentScore > highScore) { highScore = currentScore; localStorage.setItem('racing_banana_high_score', highScore); }
             document.getElementById('gameOverScreen').classList.remove('hidden');
             document.getElementById('hud').classList.add('hidden');
             document.getElementById('finalScore').innerText = currentScore;
             document.getElementById('endHighScore').innerText = highScore;
         }
 
-        function resetGame() {
-            startGame();
+        function resetGame() { startGame(currentMode); }
+
+        function goToMenu() {
+            gameState = 'menu'; isPaused = false; MusicManager.stop();
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('pauseScreen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('sceneHud').classList.add('hidden');
+            document.getElementById('colorScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
         }
 
         function updateHUD() {
@@ -459,12 +1072,42 @@
             document.getElementById('highScoreHud').innerText = highScore;
             let displaySpeed = Math.floor((gameSpeed * difficultyMultiplier) * 20);
             document.getElementById('speedVal').innerText = displaySpeed;
+
+            const p1Shield = document.getElementById('p1Shield');
+            const p2Shield = document.getElementById('p2Shield');
+            const shieldStatus = document.getElementById('shieldStatus');
+            
+            // 无敌/护盾提示
+            if (players[0] && players[0].isGodMode) {
+                shieldStatus.classList.remove('hidden');
+                shieldStatus.innerText = "★ 无敌模式开启 ★";
+                shieldStatus.className = "mt-2 text-purple-400 font-bold animate-pulse text-shadow-md"; 
+            } else if ((players[0] && players[0].shieldCount > 0) || (currentMode === 'multi' && players[1] && players[1].shieldCount > 0)) {
+                shieldStatus.classList.remove('hidden');
+                shieldStatus.innerText = "🛡️ 护盾激活";
+                shieldStatus.className = "mt-2 text-yellow-300 hidden font-bold animate-pulse";
+                shieldStatus.classList.remove('hidden');
+            } else {
+                shieldStatus.classList.add('hidden');
+            }
+            
+            if (players[0] && players[0].alive) {
+                p1Shield.classList.remove('hidden', 'dead'); p1Shield.innerText = `P1: 🛡️ x ${players[0].shieldCount}`; p1Shield.style.color = players[0].color;
+            } else if (players[0]) {
+                p1Shield.classList.remove('hidden'); p1Shield.classList.add('dead'); p1Shield.innerText = `P1: 淘汰`;
+            } else { p1Shield.classList.add('hidden'); }
+
+            if (currentMode === 'multi') {
+                if (players[1] && players[1].alive) {
+                    p2Shield.classList.remove('hidden', 'dead'); p2Shield.innerText = `P2: 🛡️ x ${players[1].shieldCount}`; p2Shield.style.color = players[1].color;
+                } else if (players[1]) {
+                    p2Shield.classList.remove('hidden'); p2Shield.classList.add('dead'); p2Shield.innerText = `P2: 淘汰`;
+                }
+            } else { p2Shield.classList.add('hidden'); }
         }
         
         document.getElementById('startHighScore').innerText = highScore;
         resize();
-        draw();
-
     </script>
 </body>
 </html>
